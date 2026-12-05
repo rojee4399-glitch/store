@@ -101,7 +101,7 @@
     const GAS_URL = "https://script.google.com/macros/s/AKfycbzaVxlS19dYTUY9atjU9nvzdbdmGS0WFBZY7JXPR8jgmgJVPRgHyAsnAL88H5Xj9svI/exec";
 if (localStorage.getItem('store_pass') !== '0726') {
   const pw = prompt('철물점 비밀번호 4자리를 입력하세요');
-  if (pw === '1234') localStorage.setItem('store_pass', '0726');
+  if (pw === '0726') localStorage.setItem('store_pass', '0726');
   else { document.body.innerHTML = '<h2>접근 권한이 없습니다.</h2>'; throw new Error('권한 없음'); }
 }
     let isLocked = false;
