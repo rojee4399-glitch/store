@@ -44,10 +44,21 @@
     .item-photo { width: 100%; max-height: 260px; object-fit: contain; border-radius: 12px; background: #fff; border: 2px solid #cbd5e1; margin-bottom: 10px; }
     .card-sub { background: #fff; border: 2px solid #94a3b8; border-radius: 12px; padding: 14px; margin-top: 12px; font-size: 20px; }
     .hidden { display: none; }
+    .auth-gate { max-width: 600px; margin: 18vh auto 0; padding: 0 12px; }
+    .auth-box { background: #fff; border: 2px solid #cbd5e1; border-radius: 14px; padding: 18px; }
+    .auth-title { font-size: 22px; font-weight: 900; margin-bottom: 12px; text-align: center; }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div id="authGate" class="auth-gate hidden">
+    <div class="auth-box">
+      <div class="auth-title">🔒 철물점 재고 확인</div>
+      <input id="authInput" class="text-input" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="비밀번호 4자리를 입력하세요" onkeydown="if(event.key==='Enter') verifyPassword()">
+      <button id="authBtn" class="save-btn" onclick="verifyPassword()">확인</button>
+      <div id="authMsg" class="status-box"></div>
+    </div>
+  </div>
+  <div id="appContainer" class="container hidden">
     <div class="tabs">
       <button id="tabSearch" class="tab-btn active" onclick="switchTab('search')">🔍 찾기</button>
       <button id="tabAdd" class="tab-btn" onclick="switchTab('add')">➕ 등록</button>
@@ -101,11 +112,54 @@
 
   <script>
     const GAS_URL = "https://script.google.com/macros/s/AKfycbzaVxlS19dYTUY9atjU9nvzdbdmGS0WFBZY7JXPR8jgmgJVPRgHyAsnAL88H5Xj9svI/exec";
-if (localStorage.getItem('store_pass') !== '0726') {
-  const pw = prompt('철물점 비밀번호 4자리를 입력하세요');
-  if (pw === '0726') localStorage.setItem('store_pass', '0726');
-  else { document.body.innerHTML = '<h2>접근 권한이 없습니다.</h2>'; throw new Error('권한 없음'); }
-}
+    // 비밀번호는 SHA-256 해시로만 검증합니다 (평문 비밀번호는 코드에 저장하지 않음).
+    const PASS_HASH = "5514a9f709310b22ee9bddd4e6da1b2b8b04d1ad5c3dcb47ed945c356b9b852d";
+    const PASS_STORAGE_KEY = 'store_pass_hash';
+
+    async function sha256Hex(text) {
+      const data = new TextEncoder().encode(text);
+      const digest = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(digest)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+    }
+
+    function showApp() {
+      document.getElementById('authGate').classList.add('hidden');
+      document.getElementById('appContainer').classList.remove('hidden');
+    }
+
+    async function verifyPassword() {
+      const input = document.getElementById('authInput');
+      const msg = document.getElementById('authMsg');
+      const pw = input.value.trim();
+      if (!pw) { msg.innerText = '비밀번호를 입력하세요.'; return; }
+      if (!window.crypto || !crypto.subtle) {
+        msg.innerText = '이 브라우저에서는 보안 확인을 사용할 수 없습니다. HTTPS 주소로 열어주세요.';
+        return;
+      }
+      const hash = await sha256Hex(pw);
+      if (hash === PASS_HASH) {
+        localStorage.setItem(PASS_STORAGE_KEY, hash);
+        input.value = '';
+        msg.innerText = '';
+        showApp();
+      } else {
+        msg.innerText = '접근 권한이 없습니다.';
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    (function initAuth() {
+      try { localStorage.removeItem('store_pass'); } catch (e) {}
+      let saved = null;
+      try { saved = localStorage.getItem(PASS_STORAGE_KEY); } catch (e) {}
+      if (saved === PASS_HASH) {
+        showApp();
+      } else {
+        document.getElementById('authGate').classList.remove('hidden');
+        document.getElementById('authInput').focus();
+      }
+    })();
     let isLocked = false;
     let cachedItems = [];
     let lastSpokenMessage = "";
@@ -115,7 +169,7 @@ if (localStorage.getItem('store_pass') !== '0726') {
       const response = await fetch(GAS_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(Object.assign({}, payload, { token: PASS_HASH }))
       });
       return await response.json();
     }
